@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#14110f">
+<title>JBL Sync</title>
+<style>
+:root{--bg:#14110f;--card:#211c19;--line:#3a322d;--txt:#f6efe9;--mut:#b5a89e;--ac:#ff7a33;--ok:#7bd88f;--bad:#ff9b8f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:17px/1.45 -apple-system,system-ui,sans-serif;padding:calc(20px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:auto}
+h1{font-size:30px;letter-spacing:-.02em;margin:0}
+h2{font-size:19px;margin:0 0 8px}
+p{margin:0 0 12px}.mut{color:var(--mut);font-size:15px}
+section{background:var(--card);border-radius:18px;padding:18px;margin-top:14px}
+button,input,select{font:inherit;color:inherit;border-radius:12px;border:1px solid var(--line);background:#2b2521;min-height:48px;padding:10px 14px;width:100%}
+button{font-weight:600;cursor:pointer}button:disabled{opacity:.4}
+button.main{background:var(--ac);border-color:var(--ac);color:#1d0d03}
+label{display:block;font-size:15px;color:var(--mut);margin:10px 0 4px}
+code{display:block;word-break:break-all;background:#0d0b0a;border-radius:10px;padding:12px;font-size:14px;margin-bottom:10px}
+.row{display:flex;gap:8px;margin-top:10px}.row>*{flex:1;min-width:0}
+.acc{padding:12px 0;border-top:1px solid var(--line)}.acc:first-of-type{border:0;padding-top:0}
+.acc b{display:block;overflow-wrap:anywhere}
+.link{background:none;border:0;color:var(--mut);text-decoration:underline;font-weight:400;font-size:15px}
+#msg{position:sticky;top:8px;z-index:2;background:#4a1f19;color:#ffe1dc;border-radius:12px;padding:12px 14px;margin-top:14px}
+#msg.info{background:#3a2a1c;color:var(--txt)}
+[hidden]{display:none!important}
+#now{font-size:21px;font-weight:700;overflow-wrap:anywhere}
+#diff{font-size:38px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.res{text-align:left;margin-top:8px;font-weight:400}.res small{display:block;color:var(--mut)}
+.chk{display:flex;gap:10px;align-items:center;color:var(--txt);font-size:16px;margin-top:14px}.chk input{width:24px;min-height:24px;height:24px;accent-color:var(--ac)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>JBL Sync</h1><p class="mut">Dois celulares, duas caixas, uma festa.</p></header>
+<div id="msg" role="status" hidden></div>
+
+<section id="setup">
+  <h2>Configuração única</h2>
+  <p class="mut">No painel de desenvolvedor do Spotify, cadastre este endereço em "Redirect URIs":</p>
+  <code id="uri"></code>
+  <button id="copy">Copiar endereço</button>
+  <label for="cid">Cole aqui o Client ID do Spotify</label>
+  <input id="cid" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <p class="mut" style="margin-top:8px">Nunca cole o "Client secret". O app não precisa dele.</p>
+  <button class="main" id="savecid">Salvar</button>
+</section>
+
+<section id="accounts" hidden>
+  <h2>Contas e celulares</h2>
+  <div class="acc" data-k="A"></div>
+  <div class="acc" data-k="B"></div>
+  <p class="mut">Se um celular não aparecer, abra o Spotify nele, toque qualquer música por um segundo e atualize.</p>
+  <button id="refresh">Atualizar celulares</button>
+  <button class="link" id="editcid">Trocar Client ID</button>
+</section>
+
+<section id="pick" hidden>
+  <h2>Escolher música</h2>
+  <input id="q" aria-label="Buscar música ou colar link" placeholder="Buscar ou colar link do Spotify" autocomplete="off">
+  <div class="row"><button class="main" id="go">Buscar ou tocar link</button></div>
+  <div id="results"></div>
+</section>
+
+<section id="player" hidden>
+  <div id="now">Nada tocando</div>
+  <div class="row"><button id="pp" class="main">Tocar</button><button id="next">Próxima</button></div>
+  <p class="mut" style="margin-top:18px;margin-bottom:0">Diferença informada pelo Spotify</p>
+  <div id="diff">–</div>
+  <p class="mut" id="dtext">Comece uma música para medir.</p>
+  <button id="sync">Sincronizar agora</button>
+  <label class="chk"><input type="checkbox" id="auto" checked>Corrigir sozinho se desalinhar</label>
+</section>
+
+<section id="ear" hidden>
+  <h2>Ajuste de ouvido</h2>
+  <p class="mut">Fique entre as duas caixas. O Spotify não enxerga o atraso do Bluetooth, então este ajuste é seu. Ele fica salvo.</p>
+  <div class="row"><button data-t="-200">B mais tarde<br>200 ms</button><button data-t="200">B mais cedo<br>200 ms</button></div>
+  <div class="row"><button data-t="-50">B mais tarde<br>50 ms</button><button data-t="50">B mais cedo<br>50 ms</button></div>
+  <p class="mut" style="margin-top:12px">Ajuste atual: <span id="trim"></span></p>
+  <button class="link" id="zero">Zerar ajuste</button>
+</section>
+<p class="mut" style="margin-top:18px">Deixe esta página aberta na tela: fora dela, a correção automática pausa, mas a música continua. Projeto pessoal, sem vínculo com JBL ou Spotify.</p>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), API='https://api.spotify.com/v1', TOK='https://accounts.spotify.com/api/token';
+const mem={};
+const get=k=>{try{return JSON.parse(localStorage.getItem('js_'+k))}catch(e){return mem[k]??null}};
+const set=(k,v)=>{mem[k]=v;try{v==null?localStorage.removeItem('js_'+k):localStorage.setItem('js_'+k,JSON.stringify(v))}catch(e){}};
+const REDIR=location.origin+location.pathname;
+const SCOPES='user-read-playback-state user-modify-playback-state';
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const name={A:'Caixa A',B:'Caixa B'};
+let acc={A:get('A'),B:get('B')}, dev={A:[],B:[]}, trim=get('trim')||0, lat=get('lat')??300;
+let busy=false, playing=false, lastContext=null, refreshing={}, waitUntil=0;
+
+function msg(t,info){$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').className=info?'info':''}
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const rnd=()=>b64(crypto.getRandomValues(new Uint8Array(48)));
+
+async function login(k){
+  const verifier=rnd(), state=rnd();
+  set('pending',{k,verifier,state});
+  const ch=b64(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  location.href='https://accounts.spotify.com/authorize?'+new URLSearchParams({client_id:get('cid'),response_type:'code',redirect_uri:REDIR,scope:SCOPES,state,code_challenge_method:'S256',code_challenge:ch,show_dialog:'true'});
+}
+async function tokenReq(body){
+  const r=await fetch(TOK,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({client_id:get('cid'),...body})});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const e=new Error('O Spotify recusou o login ('+(j.error_description||r.status)+').');e.auth=j.error==='invalid_grant';throw e}
+  return j;
+}
+function keep(k,j){acc[k]={...acc[k],at:j.access_token,rt:j.refresh_token||acc[k]?.rt,exp:Date.now()+(j.expires_in-60)*1000};set(k,acc[k])}
+async function finishLogin(){
+  const p=new URLSearchParams(location.search), pend=get('pending');
+  if(!p.has('code')&&!p.has('error'))return;
+  history.replaceState(null,'',REDIR);set('pending',null);
+  if(p.has('error'))return msg('O login foi cancelado.');
+  if(!pend||pend.state!==p.get('state'))return msg('Esse login expirou. Toque em Conectar de novo.');
+  const k=pend.k, o=k==='A'?'B':'A', old=acc[k];
+  try{
+    acc[k]=null;
+    keep(k,await tokenReq({grant_type:'authorization_code',code:p.get('code'),redirect_uri:REDIR,code_verifier:pend.verifier}));
+    const me=await api(k,'GET','/me');
+    if(acc[o]&&acc[o].id===me.id){
+      acc[k]=old;set(k,old);
+      return msg('Essa é a mesma conta da '+name[o]+'. Conecte de novo e, na tela do Spotify, toque em "Não é você?" para trocar.');
+    }
+    acc[k].id=me.id;acc[k].name=me.display_name||me.id;set(k,acc[k]);
+  }catch(e){acc[k]=old;set(k,old);msg(e.message)}
+}
+async function fresh(k){
+  if(acc[k].exp>Date.now())return;
+  refreshing[k]=refreshing[k]||tokenReq({grant_type:'refresh_token',refresh_token:acc[k].rt}).then(j=>keep(k,j)).catch(e=>{
+    if(e.auth){acc[k]=null;set(k,null);render();throw new Error('O login da '+name[k]+' venceu. Conecte de novo.')}throw e;
+  }).finally(()=>{refreshing[k]=null});
+  return refreshing[k];
+}
+async function api(k,method,path,body,retry=true){
+  if(!acc[k])throw new Error('Conecte a '+name[k]+'.');
+  if(Date.now()<waitUntil)throw new Error('O Spotify pediu uma pausa. Tente em '+Math.ceil((waitUntil-Date.now())/1000)+' s.');
+  await fresh(k);
+  let r;
+  try{r=await fetch(API+path,{method,cache:'no-store',headers:{Authorization:'Bearer '+acc[k].at,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined})}
+  catch(e){throw new Error('Sem conexão com o Spotify. Confira a internet.')}
+  if(r.status===401&&retry){acc[k].exp=0;return api(k,method,path,body,false)}
+  if(r.status===429){const s=+r.headers.get('Retry-After')||30;waitUntil=Date.now()+s*1000;throw new Error('Muitos comandos seguidos. O Spotify pediu para esperar '+s+' s.')}
+  const t=await r.text();let j=null;try{j=JSON.parse(t)}catch(e){}
+  if(r.ok)return j;
+  const d=j?.error?.message||t.slice(0,120);
+  if(r.status===404)throw new Error(name[k]+': celular não encontrado. Abra o Spotify nele, toque algo por um segundo e atualize. ('+d+')');
+  if(r.status===403)throw new Error(name[k]+': o Spotify não permitiu. Confira se a conta é Premium e se foi adicionada em "User Management". ('+d+')');
+  throw new Error(name[k]+': erro '+r.status+' do Spotify. '+d);
+}
+const both=f=>Promise.all(['A','B'].map(f));
+const id=k=>acc[k]?.dev;
+const on=k=>'?device_id='+encodeURIComponent(id(k));
+
+async function loadDevices(){
+  await both(async k=>{
+    if(!acc[k])return;
+    dev[k]=((await api(k,'GET','/me/player/devices'))?.devices||[]).filter(d=>d.id&&!d.is_restricted);
+    if(!dev[k].some(d=>d.id===acc[k].dev)){
+      const phones=dev[k].filter(d=>d.type==='Smartphone');
+      acc[k].dev=(phones.find(d=>d.is_active)||phones[0]||dev[k][0])?.id||null;set(k,acc[k]);
+    }
+  });
+}
+// Uma amostra: posição da música projetada para um relógio comum deste celular.
+async function sample(k){
+  const t0=performance.now(), s=await api(k,'GET','/me/player'), t1=performance.now();
+  if(!s||!s.item)return null;
+  return {off:s.progress_ms-(t0+t1)/2, rtt:t1-t0, uri:s.item.uri, name:s.item.name, art:(s.item.artists||[]).map(a=>a.name).join(', '), playing:s.is_playing, ctx:s.context?.uri||null, dur:s.item.duration_ms, pos:s.progress_ms};
+}
+const med=a=>{a=[...a].sort((x,y)=>x-y);const m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
+async function measure(n=3){
+  const r=[];
+  for(let i=0;i<n;i++){r.push(await both(sample));if(i<n-1)await sleep(250)}
+  const [a,b]=r[r.length-1];
+  if(!a||!b)return {a,b,same:false};
+  const good=r.filter(([x,y])=>x&&y&&x.uri===a.uri&&y.uri===b.uri);
+  return {a,b,same:a.uri===b.uri,offA:med(good.map(x=>x[0].off)),diff:med(good.map(x=>x[1].off-x[0].off))};
+}
+function show(m){
+  const {a,b}=m;playing=!!(a&&a.playing);
+  $('pp').textContent=playing?'Pausar':'Tocar';
+  $('now').textContent=a?a.name+(a.art?' – '+a.art:''):'Nada tocando';
+  const d=$('diff'),t=$('dtext');
+  if(!a||!b){d.textContent='–';d.className='';t.textContent=a||b?'Só uma das contas está tocando.':'Comece uma música para medir.';return}
+  if(!m.same){d.textContent='Músicas diferentes';d.className='bad';t.textContent='Toque em Sincronizar agora.';return}
+  if(!a.playing||!b.playing){d.textContent=a.playing||b.playing?'Um parou':'Pausado';d.className='';t.textContent='';return}
+  const e=Math.round(m.diff-trim), ok=Math.abs(e)<150;
+  d.textContent=Math.abs(e)+' ms';d.className=ok?'ok':'bad';
+  t.textContent=ok?'Alinhado pelo Spotify. Se ouvir eco, use o ajuste de ouvido.':(e>0?'Caixa B adiantada.':'Caixa B atrasada.');
+}
+// Move só a B. "lat" aprende quanto tempo o comando leva para fazer efeito.
+async function align(force){
+  let m=await measure();
+  if(!m.a){show(m);return}
+  if(!m.a.playing){show(m);return}
+  if(!m.b||!m.same||!m.b.playing){
+    const pos=Math.round(m.a.off+performance.now()+trim+lat), c=m.a.ctx;
+    if(pos>=m.a.dur-3000){show(m);return}
+    const base={position_ms:Math.max(0,pos)};
+    try{await api('B','PUT','/me/player/play'+on('B'),c&&/:(album|playlist):/.test(c)?{context_uri:c,offset:{uri:m.a.uri},...base}:{uris:[m.a.uri],...base})}
+    catch(e){if(!c)throw e;await api('B','PUT','/me/player/play'+on('B'),{uris:[m.a.uri],...base})}
+    await sleep(1800);m=await measure();
+  }
+  for(let i=0;i<3&&m.same&&m.a.playing&&m.b.playing;i++){
+    const err=m.diff-trim;
+    if(Math.abs(err)<(force&&i===0?40:120))break;
+    const pos=Math.round(m.offA+performance.now()+trim+lat);
+    if(pos<0||pos>m.a.dur-3000)break;
+    await api('B','PUT','/me/player/seek?position_ms='+pos+'&device_id='+encodeURIComponent(id('B')));
+    await sleep(1600);
+    m=await measure();
+    if(m.same){lat=Math.min(3000,Math.max(0,lat-(m.diff-trim)*.7));set('lat',Math.round(lat))}
+  }
+  show(m);
+}
+async function run(f,label){
+  if(busy)return;busy=true;lock(true);msg(label||'',true);
+  try{await f();msg('')}catch(e){msg(e.message)}
+  busy=false;lock(false);
+}
+function lock(v){document.querySelectorAll('#accounts button,#pick button,#player button,#ear button').forEach(b=>b.disabled=v)}
+function need(){if(!id('A')||!id('B'))throw new Error('Falta escolher o celular de cada caixa. Abra o Spotify nos dois e toque em Atualizar celulares.')}
+async function start(body){
+  need();
+  await both(k=>api(k,'PUT','/me/player/play'+on(k),{...body,position_ms:0}));
+  await both(k=>api(k,'PUT','/me/player/shuffle?state=false&device_id='+encodeURIComponent(id(k))).catch(()=>{}));
+  await sleep(2200);await align();
+}
+function parse(t){
+  const m=t.match(/(?:open\.spotify\.com\/(?:intl-[\w-]+\/)?|spotify:)(track|album|playlist)[/:]([A-Za-z0-9]{22})/);
+  return m?'spotify:'+m[1]+':'+m[2]:null;
+}
+const bodyFor=u=>u.includes(':track:')?{uris:[u]}:{context_uri:u};
+
+function render(){
+  const cid=get('cid');
+  $('setup').hidden=!!cid;$('accounts').hidden=!cid;
+  const ready=cid&&acc.A&&acc.B;
+  ['pick','player','ear'].forEach(x=>$(x).hidden=!ready);
+  $('trim').textContent=trim?(trim>0?'B ':'B ')+Math.abs(trim)+' ms mais '+(trim>0?'cedo':'tarde'):'nenhum';
+  document.querySelectorAll('.acc').forEach(el=>{
+    const k=el.dataset.k;el.textContent='';
+    const b=document.createElement('b');b.textContent=name[k]+(acc[k]?' · '+acc[k].name:' · sem conta');el.append(b);
+    if(acc[k]){
+      const s=document.createElement('select');s.setAttribute('aria-label','Celular da '+name[k]);
+      if(!dev[k].length)s.append(new Option('Nenhum celular encontrado',''));
+      dev[k].forEach(d=>s.append(new Option(d.name,d.id,false,d.id===acc[k].dev)));
+      s.onchange=()=>{acc[k].dev=s.value;set(k,acc[k])};
+      const x=document.createElement('button');x.className='link';x.textContent='Desconectar';
+      x.onclick=()=>{acc[k]=null;dev[k]=[];set(k,null);render()};
+      const r=document.createElement('div');r.style.marginTop='8px';r.append(s,x);el.append(r);
+    }else{
+      const x=document.createElement('button');x.className='main';x.style.marginTop='8px';x.textContent='Conectar Spotify';
+      x.onclick=()=>login(k).catch(e=>msg(e.message));el.append(x);
+    }
+  });
+}
+$('uri').textContent=REDIR;
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(REDIR);$('copy').textContent='Copiado'}catch(e){msg('Não consegui copiar. Segure o dedo no endereço para copiar.')}};
+$('savecid').onclick=()=>{const v=$('cid').value.trim();if(!/^[0-9a-f]{32}$/i.test(v))return msg('O Client ID tem 32 letras e números. Confira se copiou inteiro.');set('cid',v);msg('');render()};
+$('editcid').onclick=()=>{$('cid').value=get('cid')||'';['A','B'].forEach(k=>{acc[k]=null;set(k,null)});set('cid',null);render()};
+$('refresh').onclick=()=>run(async()=>{await loadDevices();render()},'Procurando celulares…');
+$('go').onclick=()=>run(async()=>{
+  const t=$('q').value.trim();if(!t)return;
+  const u=parse(t);if(u)return start(bodyFor(u));
+  if(/^https?:/.test(t))throw new Error('Não reconheci esse link. Use o link de uma música, álbum ou playlist.');
+  const r=await api('A','GET','/search?'+new URLSearchParams({q:t,type:'track',limit:'8'}));
+  $('results').textContent='';
+  const items=r?.tracks?.items||[];
+  if(!items.length)throw new Error('Nenhuma música encontrada.');
+  items.forEach(i=>{const b=document.createElement('button');b.className='res';b.append(i.name);const s=document.createElement('small');s.textContent=i.artists.map(a=>a.name).join(', ');b.append(s);b.onclick=()=>run(()=>start(bodyFor(i.uri)),'Tocando e sincronizando…');$('results').append(b)});
+},'Um instante…');
+$('q').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('go').click()}};
+$('pp').onclick=()=>run(async()=>{
+  need();
+  if(playing){const r=await Promise.allSettled(['A','B'].map(k=>api(k,'PUT','/me/player/pause'+on(k))));playing=false;$('pp').textContent='Tocar';$('diff').textContent='Pausado';$('diff').className='';$('dtext').textContent='';const f=r.find(x=>x.status==='rejected');if(f)throw f.reason}
+  else{await both(k=>api(k,'PUT','/me/player/play'+on(k)));await sleep(1500);await align()}
+});
+$('next').onclick=()=>run(async()=>{need();await both(k=>api(k,'POST','/me/player/next'+on(k)));await sleep(2000);await align()},'Trocando…');
+$('sync').onclick=()=>run(async()=>{need();await align(true)},'Sincronizando…');
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>run(async()=>{trim=Math.max(-3000,Math.min(3000,trim+ +b.dataset.t));set('trim',trim);render();lock(true);need();await align(true)},'Ajustando…'));
+$('zero').onclick=()=>run(async()=>{trim=0;set('trim',0);render();lock(true);need();await align(true)},'Ajustando…');
+
+let strikes=0;
+async function tick(){
+  if(document.hidden||busy||!acc.A||!acc.B||!id('A')||!id('B')||Date.now()<waitUntil)return;
+  busy=true;
+  try{
+    const m=await measure(1);show(m);
+    const off=m.a?.playing&&m.b&&(!m.same||(m.b.playing&&Math.abs(m.diff-trim)>300));
+    strikes=off?strikes+1:0;
+    if(strikes>=2&&$('auto').checked){strikes=0;lock(true);await align()}
+  }catch(e){msg(e.message)}
+  busy=false;lock(false);
+}
+setInterval(tick,8000);
+let wl;const wake=async()=>{try{if(!document.hidden)wl=await navigator.wakeLock?.request('screen')}catch(e){}};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){wake();tick()}});
+document.addEventListener('click',wake,{once:true});
+(async()=>{await finishLogin();render();if(acc.A||acc.B){try{await loadDevices();render()}catch(e){msg(e.message)}}})();
+</script>
+</body>
+</html>
